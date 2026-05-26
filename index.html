@@ -1,0 +1,661 @@
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Markdown / JSON Previewer</title>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      background: #f6f7f9;
+      color: #222;
+    }
+    header {
+      padding: 16px 20px;
+      background: #fff;
+      border-bottom: 1px solid #ddd;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+    h1 {
+      margin: 0;
+      font-size: 18px;
+    }
+    .tabs {
+      display: flex;
+      gap: 8px;
+    }
+    button {
+      border: 1px solid #ccc;
+      background: #fff;
+      padding: 8px 12px;
+      border-radius: 8px;
+      cursor: pointer;
+    }
+    button.active {
+      background: #222;
+      color: #fff;
+      border-color: #222;
+    }
+    main {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 16px;
+      padding: 16px;
+      min-height: calc(100vh - 65px);
+    }
+    textarea, .preview {
+      width: 100%;
+      min-height: calc(100vh - 100px);
+      border: 1px solid #ddd;
+      border-radius: 12px;
+      background: #fff;
+      padding: 16px;
+      font: 14px/1.6 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    }
+    textarea {
+      resize: none;
+      outline: none;
+    }
+    .preview {
+      overflow: auto;
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    }
+    .preview pre {
+      background: #f1f3f5;
+      padding: 12px;
+      border-radius: 8px;
+      overflow: auto;
+    }
+    .preview code {
+      background: #f1f3f5;
+      padding: 2px 5px;
+      border-radius: 5px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    }
+    .preview pre code {
+      padding: 0;
+      background: transparent;
+    }
+    .error {
+      color: #b00020;
+      white-space: pre-wrap;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    }
+    .json-panel {
+      display: grid;
+      gap: 12px;
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    }
+    .json-summary {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      padding-bottom: 4px;
+    }
+    .json-chip {
+      display: inline-flex;
+      padding: 4px 8px;
+      border: 1px solid #ddd;
+      border-radius: 999px;
+      background: #fafafa;
+      color: #555;
+      font-size: 12px;
+    }
+    .json-tree {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 13px;
+      line-height: 1.7;
+    }
+    .json-row {
+      display: flex;
+      align-items: baseline;
+      gap: 8px;
+      padding: 2px 0;
+      border-radius: 6px;
+    }
+    .json-row:hover {
+      background: #f7f8fa;
+    }
+    .json-children {
+      margin-left: 18px;
+      padding-left: 12px;
+      border-left: 1px solid #e5e7eb;
+    }
+    details {
+      margin: 2px 0;
+    }
+    summary {
+      cursor: pointer;
+      list-style: none;
+      border-radius: 6px;
+      padding: 2px 0;
+    }
+    summary::-webkit-details-marker {
+      display: none;
+    }
+    summary::before {
+      content: "▸";
+      display: inline-block;
+      width: 16px;
+      color: #777;
+    }
+    details[open] > summary::before {
+      content: "▾";
+    }
+    .json-key {
+      color: #7a3e9d;
+      font-weight: 600;
+    }
+    .json-string { color: #0b6b3a; }
+    .json-number { color: #9a4d00; }
+    .json-boolean { color: #0057b8; }
+    .json-null { color: #777; }
+    .json-type {
+      color: #777;
+      font-size: 12px;
+    }
+    .json-count {
+      color: #999;
+      font-size: 12px;
+    }
+    .json-empty {
+      color: #999;
+      font-style: italic;
+    }
+    .json-card {
+      border: 1px solid #e5e7eb;
+      border-radius: 12px;
+      background: #fff;
+      overflow: hidden;
+    }
+    .json-card + .json-card {
+      margin-top: 10px;
+    }
+    .json-card-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 10px 12px;
+      background: #fafafa;
+      border-bottom: 1px solid #eee;
+    }
+    .json-title {
+      font-weight: 700;
+      color: #333;
+    }
+    .json-meta {
+      color: #777;
+      font-size: 12px;
+      white-space: nowrap;
+    }
+    .json-card-body {
+      padding: 12px;
+    }
+    .json-table-wrap {
+      overflow: auto;
+      border: 1px solid #eee;
+      border-radius: 10px;
+    }
+    .json-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 13px;
+    }
+    .json-table th,
+    .json-table td {
+      padding: 8px 10px;
+      border-bottom: 1px solid #eee;
+      text-align: left;
+      vertical-align: top;
+    }
+    .json-table th {
+      background: #fafafa;
+      color: #555;
+      font-weight: 700;
+      white-space: nowrap;
+    }
+    .json-table tr:last-child td {
+      border-bottom: 0;
+    }
+    .json-value-preview {
+      max-width: 360px;
+      word-break: break-word;
+    }
+    .json-nested {
+      display: grid;
+      gap: 10px;
+      margin-top: 12px;
+    }
+    .json-badge {
+      display: inline-flex;
+      align-items: center;
+      padding: 2px 7px;
+      border-radius: 999px;
+      background: #f1f3f5;
+      color: #555;
+      font-size: 12px;
+    }
+    .json-list {
+      margin: 0;
+      padding-left: 20px;
+    }
+    .json-list li {
+      margin: 4px 0;
+    }
+    .json-raw {
+      margin-top: 12px;
+    }
+    .json-raw summary {
+      color: #555;
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    }
+    @media (max-width: 800px) {
+      main { grid-template-columns: 1fr; }
+      textarea, .preview { min-height: 40vh; }
+      header { align-items: flex-start; flex-direction: column; }
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>Markdown / JSON Previewer</h1>
+    <div class="tabs">
+      <button id="mdTab" class="active">Markdown</button>
+      <button id="jsonTab">JSON</button>
+    </div>
+  </header>
+
+  <main>
+    <textarea id="input" spellcheck="false"></textarea>
+    <div id="preview" class="preview"></div>
+  </main>
+
+  <script>
+    const input = document.getElementById("input");
+    const preview = document.getElementById("preview");
+    const mdTab = document.getElementById("mdTab");
+    const jsonTab = document.getElementById("jsonTab");
+
+    let mode = "markdown";
+
+    const samples = {
+      markdown: `# Markdown Preview\n\nここにMarkdownを貼り付け。\n\n- list item\n- **bold** / *italic*\n- \`inline code\`\n\n\`\`\`js\nconsole.log("hello");\n\`\`\`\n\n[example](https://example.com)`,
+      json: `{
+  "name": "Tabidea",
+  "features": ["itinerary", "admin", "preview"],
+  "active": true,
+  "count": 3,
+  "note": null
+}`
+    };
+
+    function escapeHtml(value) {
+      return String(value)
+        .replaceAll("&", "&amp;")
+        .replaceAll("<", "&lt;")
+        .replaceAll(">", "&gt;")
+        .replaceAll('"', "&quot;")
+        .replaceAll("'", "&#039;");
+    }
+
+    function renderMarkdown(raw) {
+      const codeBlocks = [];
+      let text = raw.replace(/```([\s\S]*?)```/g, (_, code) => {
+        const token = `@@CODE_BLOCK_${codeBlocks.length}@@`;
+        codeBlocks.push(`<pre><code>${escapeHtml(code.trim())}</code></pre>`);
+        return token;
+      });
+
+      text = escapeHtml(text);
+
+      text = text
+        .replace(/^### (.*)$/gm, "<h3>$1</h3>")
+        .replace(/^## (.*)$/gm, "<h2>$1</h2>")
+        .replace(/^# (.*)$/gm, "<h1>$1</h1>")
+        .replace(/^---$/gm, "<hr>")
+        .replace(/\*\*(.*?)\*\*/g, "<strong>$1</strong>")
+        .replace(/\*(.*?)\*/g, "<em>$1</em>")
+        .replace(/`([^`]+)`/g, "<code>$1</code>")
+        .replace(/\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/g, '<a href="$2" target="_blank" rel="noreferrer">$1</a>');
+
+      const lines = text.split("\n");
+      const html = [];
+      let inUl = false;
+      let paragraph = [];
+
+      function flushParagraph() {
+        if (paragraph.length) {
+          html.push(`<p>${paragraph.join("<br>")}</p>`);
+          paragraph = [];
+        }
+      }
+
+      function closeUl() {
+        if (inUl) {
+          html.push("</ul>");
+          inUl = false;
+        }
+      }
+
+      for (const line of lines) {
+        if (line.startsWith("@@CODE_BLOCK_")) {
+          flushParagraph();
+          closeUl();
+          const index = Number(line.match(/@@CODE_BLOCK_(\d+)@@/)?.[1]);
+          html.push(codeBlocks[index]);
+          continue;
+        }
+
+        if (/^<h[1-3]>/.test(line) || line === "<hr>") {
+          flushParagraph();
+          closeUl();
+          html.push(line);
+          continue;
+        }
+
+        if (/^- /.test(line)) {
+          flushParagraph();
+          if (!inUl) {
+            html.push("<ul>");
+            inUl = true;
+          }
+          html.push(`<li>${line.replace(/^- /, "")}</li>`);
+          continue;
+        }
+
+        if (line.trim() === "") {
+          flushParagraph();
+          closeUl();
+          continue;
+        }
+
+        paragraph.push(line);
+      }
+
+      flushParagraph();
+      closeUl();
+      return html.join("\n");
+    }
+
+    function getJsonType(value) {
+      if (Array.isArray(value)) return "array";
+      if (value === null) return "null";
+      return typeof value;
+    }
+
+    function getJsonStats(value) {
+      const stats = { objects: 0, arrays: 0, keys: 0 };
+
+      function walk(current) {
+        if (Array.isArray(current)) {
+          stats.arrays += 1;
+          current.forEach(walk);
+          return;
+        }
+
+        if (current && typeof current === "object") {
+          const entries = Object.entries(current);
+          stats.objects += 1;
+          stats.keys += entries.length;
+          entries.forEach(([, child]) => walk(child));
+        }
+      }
+
+      walk(value);
+      return stats;
+    }
+
+    function renderJsonPrimitive(value) {
+      const type = getJsonType(value);
+
+      if (type === "string") return `<span class="json-string">"${escapeHtml(value)}"</span>`;
+      if (type === "number") return `<span class="json-number">${value}</span>`;
+      if (type === "boolean") return `<span class="json-boolean">${value}</span>`;
+      if (type === "null") return `<span class="json-null">null</span>`;
+      return escapeHtml(String(value));
+    }
+
+    function isPlainObject(value) {
+      return value !== null && typeof value === "object" && !Array.isArray(value);
+    }
+
+    function isPrimitive(value) {
+      const type = getJsonType(value);
+      return type !== "object" && type !== "array";
+    }
+
+    function compactTypeLabel(value) {
+      const type = getJsonType(value);
+      if (type === "array") return `array · ${value.length} items`;
+      if (type === "object") return `object · ${Object.keys(value).length} keys`;
+      return type;
+    }
+
+    function renderValuePreview(value) {
+      const type = getJsonType(value);
+
+      if (type === "array") {
+        return `<span class="json-badge">array · ${value.length} items</span>`;
+      }
+
+      if (type === "object") {
+        return `<span class="json-badge">object · ${Object.keys(value).length} keys</span>`;
+      }
+
+      return `<span class="json-value-preview">${renderJsonPrimitive(value)}</span>`;
+    }
+
+    function isTableLikeArray(value) {
+      return Array.isArray(value)
+        && value.length > 0
+        && value.every(isPlainObject);
+    }
+
+    function getTableKeys(rows) {
+      const keys = [];
+      rows.forEach((row) => {
+        Object.keys(row).forEach((key) => {
+          if (!keys.includes(key)) keys.push(key);
+        });
+      });
+      return keys;
+    }
+
+    function renderDataTable(rows, title) {
+      const keys = getTableKeys(rows);
+
+      return `
+        <div class="json-card">
+          <div class="json-card-header">
+            <span class="json-title">${escapeHtml(title)}</span>
+            <span class="json-meta">table · ${rows.length} rows · ${keys.length} columns</span>
+          </div>
+          <div class="json-card-body">
+            <div class="json-table-wrap">
+              <table class="json-table">
+                <thead>
+                  <tr>
+                    <th>#</th>
+                    ${keys.map((key) => `<th>${escapeHtml(key)}</th>`).join("")}
+                  </tr>
+                </thead>
+                <tbody>
+                  ${rows.map((row, index) => `
+                    <tr>
+                      <td>${index + 1}</td>
+                      ${keys.map((key) => `<td>${key in row ? renderValuePreview(row[key]) : `<span class="json-empty">-</span>`}</td>`).join("")}
+                    </tr>
+                  `).join("")}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    function renderKeyValueTable(entries) {
+      return `
+        <div class="json-table-wrap">
+          <table class="json-table">
+            <thead>
+              <tr>
+                <th>key</th>
+                <th>value</th>
+                <th>type</th>
+              </tr>
+            </thead>
+            <tbody>
+              ${entries.map(([key, value]) => `
+                <tr>
+                  <td><span class="json-key">${escapeHtml(key)}</span></td>
+                  <td>${renderValuePreview(value)}</td>
+                  <td><span class="json-type">${compactTypeLabel(value)}</span></td>
+                </tr>
+              `).join("")}
+            </tbody>
+          </table>
+        </div>
+      `;
+    }
+
+    function renderReadableJson(value, title = "root", depth = 0) {
+      const type = getJsonType(value);
+
+      if (isPrimitive(value)) {
+        return `
+          <div class="json-card">
+            <div class="json-card-header">
+              <span class="json-title">${escapeHtml(title)}</span>
+              <span class="json-meta">${type}</span>
+            </div>
+            <div class="json-card-body">${renderJsonPrimitive(value)}</div>
+          </div>
+        `;
+      }
+
+      if (Array.isArray(value)) {
+        if (value.length === 0) {
+          return `
+            <div class="json-card">
+              <div class="json-card-header">
+                <span class="json-title">${escapeHtml(title)}</span>
+                <span class="json-meta">array · 0 items</span>
+              </div>
+              <div class="json-card-body"><span class="json-empty">empty array</span></div>
+            </div>
+          `;
+        }
+
+        if (isTableLikeArray(value)) {
+          return renderDataTable(value, title);
+        }
+
+        if (value.every(isPrimitive)) {
+          return `
+            <div class="json-card">
+              <div class="json-card-header">
+                <span class="json-title">${escapeHtml(title)}</span>
+                <span class="json-meta">array · ${value.length} items</span>
+              </div>
+              <div class="json-card-body">
+                <ul class="json-list">
+                  ${value.map((item) => `<li>${renderJsonPrimitive(item)}</li>`).join("")}
+                </ul>
+              </div>
+            </div>
+          `;
+        }
+
+        return `
+          <div class="json-card">
+            <div class="json-card-header">
+              <span class="json-title">${escapeHtml(title)}</span>
+              <span class="json-meta">array · ${value.length} items</span>
+            </div>
+            <div class="json-card-body">
+              <div class="json-nested">
+                ${value.map((item, index) => renderReadableJson(item, `${title}[${index}]`, depth + 1)).join("")}
+              </div>
+            </div>
+          </div>
+        `;
+      }
+
+      const entries = Object.entries(value);
+      const primitiveEntries = entries.filter(([, child]) => isPrimitive(child));
+      const complexEntries = entries.filter(([, child]) => !isPrimitive(child));
+
+      return `
+        <div class="json-card">
+          <div class="json-card-header">
+            <span class="json-title">${escapeHtml(title)}</span>
+            <span class="json-meta">object · ${entries.length} keys</span>
+          </div>
+          <div class="json-card-body">
+            ${primitiveEntries.length ? renderKeyValueTable(primitiveEntries) : `<span class="json-empty">no primitive fields</span>`}
+            ${complexEntries.length ? `
+              <div class="json-nested">
+                ${complexEntries.map(([key, child]) => renderReadableJson(child, key, depth + 1)).join("")}
+              </div>
+            ` : ""}
+          </div>
+        </div>
+      `;
+    }
+
+    function renderJson(raw) {
+      try {
+        const parsed = JSON.parse(raw);
+        const stats = getJsonStats(parsed);
+        const rootType = getJsonType(parsed);
+        const formatted = JSON.stringify(parsed, null, 2);
+
+        return `
+          <div class="json-panel">
+            <div class="json-summary">
+              <span class="json-chip">root: ${rootType}</span>
+              <span class="json-chip">objects: ${stats.objects}</span>
+              <span class="json-chip">arrays: ${stats.arrays}</span>
+              <span class="json-chip">keys: ${stats.keys}</span>
+            </div>
+            ${renderReadableJson(parsed)}
+            <details class="json-raw">
+              <summary>整形済みJSONも見る</summary>
+              <pre><code>${escapeHtml(formatted)}</code></pre>
+            </details>
+          </div>
+        `;
+      } catch (error) {
+        return `<div class="error">Invalid JSON<br><br>${escapeHtml(error.message)}</div>`;
+      }
+    }
+
+    function render() {
+      preview.innerHTML = mode === "markdown"
+        ? renderMarkdown(input.value)
+        : renderJson(input.value);
+    }
+
+    function switchMode(nextMode) {
+      mode = nextMode;
+      mdTab.classList.toggle("active", mode === "markdown");
+      jsonTab.classList.toggle("active", mode === "json");
+      input.value = samples[mode];
+      render();
+    }
+
+    mdTab.addEventListener("click", () => switchMode("markdown"));
+    jsonTab.addEventListener("click", () => switchMode("json"));
+    input.addEventListener("input", render);
+
+    switchMode("markdown");
+  </script>
+</body>
+</html>
