@@ -1,0 +1,31 @@
+{
+  "version": 1,
+  "release": "1.0.0-rc.1",
+  "repo": "tomoki013/markdown-json-previewer",
+  "githubId": 1250391526,
+  "name": "markdown-json-previewer",
+  "owner": "tomoki013",
+  "type": "web",
+  "branch": "main",
+  "required": [
+    "diff",
+    "test"
+  ],
+  "service": true,
+  "job": "development / required",
+  "steps": [
+    "Checkout",
+    "Baseline",
+    "diff",
+    "test",
+    "Secret scan"
+  ],
+  "controls": {
+    ".github/ci/contract.mjs": "1bbdf9e5aed806e990657f726dc33d4aba0a07dca224bbbf153deb8eef048a6d",
+    ".github/workflows/tomokichi-pr.yml": "fa0821a0508e17129bc281f6a8f1d6f5837c4da8be5eb4a1ec0a649009c9b3d9",
+    ".tomokichi/contract.mjs": "4d85eb921e2e2d9e68db02e8fd8fb820c64859e8ea13752e58a006f241729d97",
+    ".tomokichi/project.yml": "08cbc5078386dfef8e36c9684413c30ac58ab972ffdc2eb2d07fae772e61f183",
+    ".tomokichi/scan.mjs": "29b9f4b80d825cbbc74c4baddf122d7fd7d088419ba14a298ff66c822ec1a8d2"
+  },
+  "group": "pilot"
+}
